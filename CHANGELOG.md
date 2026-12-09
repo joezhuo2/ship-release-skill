@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.4] - 2026-12-08
+
+### Added
+
+- Live check before the tag: for user-visible changes, a fresh checker runs the built app and tries each one. Failures are fixed first; anything not exercised is listed as "Not verified" before the confirmation and in the report.
+- Close the issues step: after the release is published, each issue it fixes is closed with a link to the release.
+- Preflight and the pre-commit check now require a clean compile and type-check, not only passing tests.
+
+### Changed
+
+- The skill states when it is done (release public with every asset, marked latest, registry updated, issues closed) and does not end its turn before that. The GitHub release step confirms the assets and the latest flag.
+
 ## [0.1.3] - 2026-11-12
 
 ### Added
