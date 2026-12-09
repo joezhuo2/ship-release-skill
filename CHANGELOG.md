@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.5] - 2026-12-08
+
+### Changed
+
+- Live check: UI changes (layout, animation, motion, transitions) now go to Gemini through the Antigravity CLI (`agy`) when it is installed. Gemini records each interaction and watches the video, so motion and timing are checked, not only still frames. It uses `gemini-4-hydrogen-high`, or `gemini-4-hydrogen-xhigh` for motion-heavy changes. Without `agy`, a fresh subagent runs the check as before.
+- The live check skips UI lines when the project's own instructions forbid visual checks, and lists them as not verified.
+
 ## [0.1.4] - 2026-12-08
 
 ### Added
