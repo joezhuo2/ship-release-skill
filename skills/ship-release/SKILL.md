@@ -1,6 +1,6 @@
 ---
 name: ship-release
-description: Use when the user asks to release, ship, publish, cut or tag a version of a project ("release v0.2.0", "ship a patch", "bump and publish"). Bumps every version manifest, updates CHANGELOG and README badges, commits, lands it directly or through a pull request (pre-PR check, conflict fixes, merge, worktree cleanup), tags, creates the GitHub release, and publishes to or verifies npm.
+description: Use when the user asks to release, ship, publish, cut or tag a version of a project ("release v0.2.0", "ship a patch", "bump and publish"). Bumps every version manifest, updates CHANGELOG and README badges, commits, lands it directly or through a pull request (pre-PR check, conflict fixes, merge, worktree cleanup), checks user-visible changes in the running app, tags, creates the GitHub release, publishes to or verifies npm, and closes the issues it fixed.
 argument-hint: "[version | patch | minor | major]"
 ---
 
@@ -9,6 +9,8 @@ argument-hint: "[version | patch | minor | major]"
 Release the current project end to end. Requested version or bump: $ARGUMENTS
 
 Run the steps in order. Stop and report as soon as a step fails; never skip ahead.
+
+Done means the release is public with every asset its workflow builds, it is the latest release, the registry shows the new version, and the issues it fixes are closed. Do not end your turn before that unless a step fails, a step tells you to ask the user, or the user tells you to stop. A running workflow is not a reason to stop: watch it to the end.
 
 ## 1. Pick the version
 
@@ -23,11 +25,12 @@ All of these must pass before any file changes:
 
 - `git status --porcelain` is clean, or holds only changes meant for this release. Ask about anything else.
 - After `git fetch`, you are on the default branch and not behind its upstream. On any other branch, or in a linked worktree (`git worktree list`), the release goes through the PR route in step 7.
-- Save the `git worktree list` output. Step 10 uses it to tell your worktrees from the user's.
+- Save the `git worktree list` output. Step 11 uses it to tell your worktrees from the user's.
 - The tag does not exist: `git tag -l <tag>` and `git ls-remote --tags origin <tag>` are both empty.
 - `gh auth status` succeeds.
 - If `package.json` exists and is not `"private": true`: `npm whoami` succeeds and `npm view <name>@<version> version` finds nothing.
 - The project's tests pass (`npm test`, or whatever the README or CI uses).
+- The project compiles and type-checks with no errors, using the command the README, CLAUDE.md or CI uses (`cargo check --all-targets`, `tsc --noEmit`). Passing tests do not prove this: a test runner can skip type errors and targets it does not build.
 
 ## 3. Bump every manifest
 
@@ -66,10 +69,22 @@ Read each grep hit before changing it: bump the project's own version, not a dep
 
 ## 6. Check, then confirm
 
-- Run the tests again.
+- Run the tests and the compile check again.
 - npm package: `npm pack --dry-run` and read the file list. No secrets, no missing files.
 - `git diff --stat` and read the diff for secrets (tokens, `.env`, keys).
-- Show the user the version, the changed files and the new changelog section. Ask once before step 7, unless they already told you to release without asking. Everything after this point is public and cannot be undone.
+- Run the live check below.
+- Show the user the version, the changed files, the new changelog section and the two live-check lists. Ask once before step 7, unless they already told you to release without asking. Everything after this point is public and cannot be undone.
+
+### Live check
+
+Do this when the release changes anything a user sees or does in a running app: UI, input handling, a CLI's output. Skip it for a docs-only release or a library whose behaviour the tests fully cover, and say in the report that you skipped it.
+
+1. Write each user-visible change in the new changelog section as one line a tester could check.
+2. Give those lines, and nothing about how the changes were made, to a fresh subagent. With no subagents, do it yourself. The checker builds the release, launches its own instance (never close or reuse one the user has open) and performs the real interaction for each line: click, hover in motion, drag, drop, paste, resize, hotkey. It records PASS, FAIL or NOT VERIFIED with a one-line reason, and a capture where it can take one.
+3. Fix every FAIL, rebuild and check that line again. A line that fails three times goes to the user.
+4. Passing tests, a clean compile or a still screenshot of a moving behaviour are not a PASS. Anything not exercised in the running app is NOT VERIFIED.
+
+The result is two lists: "Verified live" and "Not verified (why)". Never tag while a line is FAIL.
 
 ## 7. Commit, land, tag
 
@@ -98,7 +113,7 @@ Then tag the commit that is on the default branch: `git tag -a <tag> -m "<tag>"`
    - Run the tests, commit the merge, push.
 5. **Checks.** `gh pr checks --watch`. If one fails, read `gh run view --log-failed`, fix, push, and watch again.
 6. **Merge.** Use the method earlier PRs used (`gh pr list --state merged --limit 5 --json mergeCommit,title`); default `gh pr merge --squash --delete-branch`. In a linked worktree leave out `--delete-branch` and run `git push origin --delete <branch>` afterwards. If a review is required, stop and ask the user for it. Never `--admin`.
-7. **Sync.** In the main checkout: `git switch <default>` and `git pull --ff-only`. This is the commit to tag. Worktree cleanup happens in step 10.
+7. **Sync.** In the main checkout: `git switch <default>` and `git pull --ff-only`. This is the commit to tag. Worktree cleanup happens in step 11.
 
 ## 8. GitHub release
 
@@ -106,6 +121,11 @@ Read `.github/workflows/` first.
 
 - A workflow that runs on tag push and creates the release: do not create one yourself. `gh run watch` it, then `gh release view <tag>`.
 - Otherwise: write the new changelog section to a temp file and run `gh release create <tag> --title <tag> --notes-file <file> --verify-tag`. Add `--prerelease` for `-rc`, `-beta` or `-alpha` versions.
+
+Then confirm it, whichever route made it:
+
+- `gh release view <tag> --json isDraft,assets` shows a published release that holds every file the workflow builds: an installer for each platform, `latest.json` or other updater files. A missing asset is a failed step.
+- `gh release view --json tagName` names this tag as the latest release, unless it is a prerelease.
 
 ## 9. npm
 
@@ -116,7 +136,14 @@ Skip if there is no `package.json` or it is private.
 - If npm asks for a one-time password or browser login, stop and ask the user to run `npm publish` themselves. Never ask for or type their password or token.
 - Verify: `npm view <name>@<new> version` prints the version. The registry can lag; retry for up to a minute. Then check `npm view <name> dist-tags.latest`.
 
-## 10. Clean up worktrees
+## 10. Close the issues
+
+The issues this release fixes are the ones the user named and the ones the commits in `git log <last-tag>..<tag>` reference (`Fixes #12`).
+
+- For each one still open (`gh issue view <n> --json state`): `gh issue close <n> --comment "Fixed in <tag>: <release URL>"`.
+- Leave open an issue the release only partly fixes, or whose change is on the "Not verified" list and cannot be checked without the user. Name it in the report.
+
+## 11. Clean up worktrees
 
 Delete every worktree you created in this session: those missing from the list saved in step 2, and any you made or entered earlier in the conversation. Leave the user's worktrees alone.
 
@@ -128,9 +155,9 @@ Run `git worktree list` from the main checkout. For each of yours:
 
 Finish with `git worktree prune` and run `git worktree list` again; only the user's worktrees should remain.
 
-## 11. Report
+## 12. Report
 
-Give the version, the tag, the release URL, the npm URL, the worktrees removed, and anything skipped, failed or not verified.
+Give the version, the tag, the release URL, the npm URL, the issues closed, the worktrees removed, the "Verified live" and "Not verified (why)" lists, and anything skipped or failed.
 
 ## When something goes wrong
 

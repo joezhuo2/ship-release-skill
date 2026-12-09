@@ -58,17 +58,21 @@ Restart Claude Code afterwards. The skill needs `git` and the
 | Step | What happens |
 |------|--------------|
 | Pick the version | Uses the one you gave, or proposes patch / minor / major from the commits since the last tag. |
-| Preflight | Clean tree, default branch or a release branch, up to date, tag is free, `gh` and `npm` logged in, version not on npm, tests pass. |
+| Preflight | Clean tree, default branch or a release branch, up to date, tag is free, `gh` and `npm` logged in, version not on npm, tests pass, clean compile and type-check. |
 | Bump manifests | Greps the old version and bumps `package.json`, lockfile, `.claude-plugin/plugin.json`, `marketplace.json`, `pyproject.toml`, `Cargo.toml` and version constants. |
 | Changelog | Adds a dated section in the file's own format, written from the commits. |
 | README | Updates hardcoded version badges and pinned install lines; leaves dynamic badges alone. |
-| Confirm | Shows the version, files and changelog section, and asks once before anything goes public. |
+| Live check | For user-visible changes, a fresh checker runs the built app and tries each one (click, hover, drag, paste, resize, hotkey). Fails get fixed before the tag; the rest is listed as not verified. |
+| Confirm | Shows the version, files, changelog section and live-check lists, and asks once before anything goes public. |
 | Commit, land, tag | Release commit in the repo's style, pushed directly or through a pull request, then an annotated tag. Never `--force`. |
 | Pull request route | On a branch, in a worktree or with a protected default branch: pre-PR check, open the PR, fix conflicts, wait for checks, merge. |
-| GitHub release | Waits for a tag-triggered release workflow if the repo has one, otherwise `gh release create` with the changelog section. |
+| GitHub release | Waits for a tag-triggered release workflow if the repo has one, otherwise `gh release create` with the changelog section. Confirms every asset is attached and the release is the latest. |
 | npm | Publishes unless a workflow does or the package is private, then checks the registry shows the new version. |
+| Close the issues | Closes each issue the release fixes with a link to the release. |
 | Clean up worktrees | Removes the worktrees it created during the session and their merged branches, then prunes. Leaves yours alone. |
-| Report | Version, tag, release URL, npm URL, worktrees removed, and anything skipped or failed. |
+| Report | Version, tag, release URL, npm URL, issues closed, worktrees removed, what was and was not verified live, and anything skipped or failed. |
+
+It does not stop until the release is published and its issues are closed, unless a step fails or needs you.
 
 After a push it only fixes forward: no moved tags, no force-push, no `npm unpublish`.
 
