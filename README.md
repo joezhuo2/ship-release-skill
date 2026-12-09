@@ -62,7 +62,7 @@ Restart Claude Code afterwards. The skill needs `git` and the
 | Bump manifests | Greps the old version and bumps `package.json`, lockfile, `.claude-plugin/plugin.json`, `marketplace.json`, `pyproject.toml`, `Cargo.toml` and version constants. |
 | Changelog | Adds a dated section in the file's own format, written from the commits. |
 | README | Updates hardcoded version badges and pinned install lines; leaves dynamic badges alone. |
-| Live check | For user-visible changes, a fresh checker runs the built app and tries each one (click, hover, drag, paste, resize, hotkey). Fails get fixed before the tag; the rest is listed as not verified. |
+| Live check | For user-visible changes, a fresh checker runs the built app and tries each one (click, hover, drag, paste, resize, hotkey). UI changes go to Gemini through the Antigravity CLI (`agy`) when it is installed: it records each interaction and watches the video, so animation and motion are checked too. Fails get fixed before the tag; the rest is listed as not verified. |
 | Confirm | Shows the version, files, changelog section and live-check lists, and asks once before anything goes public. |
 | Commit, land, tag | Release commit in the repo's style, pushed directly or through a pull request, then an annotated tag. Never `--force`. |
 | Pull request route | On a branch, in a worktree or with a protected default branch: pre-PR check, open the PR, fix conflicts, wait for checks, merge. |

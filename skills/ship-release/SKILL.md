@@ -77,14 +77,36 @@ Read each grep hit before changing it: bump the project's own version, not a dep
 
 ### Live check
 
-Do this when the release changes anything a user sees or does in a running app: UI, input handling, a CLI's output. Skip it for a docs-only release or a library whose behaviour the tests fully cover, and say in the report that you skipped it.
+Do this when the release changes anything a user sees or does in a running app: UI, input handling, a CLI's output. Skip it for a docs-only release or a library whose behaviour the tests fully cover, and say in the report that you skipped it. If the project's own instructions forbid visual checks, skip the UI lines and list them as not verified.
 
 1. Write each user-visible change in the new changelog section as one line a tester could check.
-2. Give those lines, and nothing about how the changes were made, to a fresh subagent. With no subagents, do it yourself. The checker builds the release, launches its own instance (never close or reuse one the user has open) and performs the real interaction for each line: click, hover in motion, drag, drop, paste, resize, hotkey. It records PASS, FAIL or NOT VERIFIED with a one-line reason, and a capture where it can take one.
-3. Fix every FAIL, rebuild and check that line again. A line that fails three times goes to the user.
-4. Passing tests, a clean compile or a still screenshot of a moving behaviour are not a PASS. Anything not exercised in the running app is NOT VERIFIED.
+2. Pick the checker. Lines about anything drawn on screen (layout, animation, motion, transitions, hover or drag feedback) go to Gemini through the Antigravity CLI when `agy` is installed: see "UI pass with Gemini" below. Every other line, and every line when `agy` is missing or fails, goes to a fresh subagent. With no subagents, do it yourself.
+3. Give the checker those lines and nothing about how the changes were made. The checker builds the release, launches its own instance (never close or reuse one the user has open) and performs the real interaction for each line: click, hover in motion, drag, drop, paste, resize, hotkey. It records PASS, FAIL or NOT VERIFIED with a one-line reason, and a capture where it can take one.
+4. Fix every FAIL, rebuild and check that line again. A line that fails three times goes to the user.
+5. Passing tests, a clean compile or a still screenshot of a moving behaviour are not a PASS. Anything not exercised in the running app is NOT VERIFIED.
 
 The result is two lists: "Verified live" and "Not verified (why)". Never tag while a line is FAIL.
+
+### UI pass with Gemini
+
+Gemini can watch a recording, so it checks what reading the code and still screenshots cannot: animation, motion and timing.
+
+1. Write a brief to a temp file outside the repo. It holds the lines to check, how to build and launch the app (from the README or CLAUDE.md), and these rules:
+   - Launch your own instance; never close or reuse one that is already open. Change no file in the repo. Captures go in a temp folder.
+   - Perform the real interaction for each line and record it as video: Playwright video recording for a web page; the project's capture harness or a screen recorder such as `ffmpeg` for a native app. Then watch the recording itself, not single frames.
+   - Judge what only shows in motion: easing and duration, stutter or dropped frames, flicker, layout shift, overlap or clipping mid-transition, the state once the motion ends, and reduced-motion behaviour.
+   - Reply with one line per check: PASS, FAIL or NOT VERIFIED, a one-line reason and the capture path. Then list any other visible defect you saw.
+2. Write a settings file beside the brief so the headless run may use the shell: `{"permissions":{"allow":["command(*)"]}}`.
+3. Run it from the repo root. Its reply is the checker's report:
+
+   ```bash
+   agy -p "Follow the brief in <brief-file>" --model gemini-4-hydrogen-high --settings <settings-file> --print-timeout 30m
+   ```
+
+   Use `--model gemini-4-hydrogen-xhigh` when the lines are mostly animation or motion, and to re-run a line the first pass left NOT VERIFIED or unclear.
+4. A PASS on a moving behaviour that names no recording is NOT VERIFIED.
+
+If `agy` is not installed or not signed in, has no quota left (`agy usage`), or `agy models` does not list the model, use the fresh subagent and say so in the report.
 
 ## 7. Commit, land, tag
 
