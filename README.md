@@ -69,10 +69,10 @@ Restart Claude Code afterwards. The skill needs `git` and the
 | GitHub release | Waits for a tag-triggered release workflow if the repo has one, otherwise `gh release create` with the changelog section. Confirms every asset is attached and the release is the latest. |
 | npm | Publishes unless a workflow does or the package is private, then checks the registry shows the new version. |
 | Close the issues | Closes each issue the release fixes with a link to the release. |
-| Clean up worktrees | Removes the worktrees it created during the session and their merged branches, then prunes. Leaves yours alone. |
-| Report | Version, tag, release URL, npm URL, issues closed, worktrees removed, what was and was not verified live, and anything skipped or failed. |
+| Clean up | Removes the worktrees it created during the session and their merged branches, plus its own temp files and release-only caches. Leaves yours alone, along with `node_modules`, `target` and shared caches. |
+| Report | Version, tag, release URL, npm URL, issues closed, worktrees and files removed, what was and was not verified live, and anything skipped or failed. |
 
-It does not stop until the release is published and its issues are closed, unless a step fails or needs you.
+It does not stop until the release is published, its issues are closed and its leftovers are removed, unless a step fails or needs you.
 
 After a push it only fixes forward: no moved tags, no force-push, no `npm unpublish`.
 

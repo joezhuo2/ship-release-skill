@@ -10,7 +10,7 @@ Release the current project end to end. Requested version or bump: $ARGUMENTS
 
 Run the steps in order. Stop and report as soon as a step fails; never skip ahead.
 
-Done means the release is public with every asset its workflow builds, it is the latest release, the registry shows the new version, and the issues it fixes are closed. Do not end your turn before that unless a step fails, a step tells you to ask the user, or the user tells you to stop. A running workflow is not a reason to stop: watch it to the end.
+Done means the release is public with every asset its workflow builds, it is the latest release, the registry shows the new version, the issues it fixes are closed, and the files and worktrees you left behind are removed. Do not end your turn before that unless a step fails, a step tells you to ask the user, or the user tells you to stop. A running workflow is not a reason to stop: watch it to the end.
 
 ## 1. Pick the version
 
@@ -25,7 +25,7 @@ All of these must pass before any file changes:
 
 - `git status --porcelain` is clean, or holds only changes meant for this release. Ask about anything else.
 - After `git fetch`, you are on the default branch and not behind its upstream. On any other branch, or in a linked worktree (`git worktree list`), the release goes through the PR route in step 7.
-- Save the `git worktree list` output. Step 11 uses it to tell your worktrees from the user's.
+- Save the output of `git worktree list` and `git status --porcelain --ignored`. Step 11 uses them to tell your worktrees and files from the user's.
 - The tag does not exist: `git tag -l <tag>` and `git ls-remote --tags origin <tag>` are both empty.
 - `gh auth status` succeeds.
 - If `package.json` exists and is not `"private": true`: `npm whoami` succeeds and `npm view <name>@<version> version` finds nothing.
@@ -135,7 +135,7 @@ Then tag the commit that is on the default branch: `git tag -a <tag> -m "<tag>"`
    - Run the tests, commit the merge, push.
 5. **Checks.** `gh pr checks --watch`. If one fails, read `gh run view --log-failed`, fix, push, and watch again.
 6. **Merge.** Use the method earlier PRs used (`gh pr list --state merged --limit 5 --json mergeCommit,title`); default `gh pr merge --squash --delete-branch`. In a linked worktree leave out `--delete-branch` and run `git push origin --delete <branch>` afterwards. If a review is required, stop and ask the user for it. Never `--admin`.
-7. **Sync.** In the main checkout: `git switch <default>` and `git pull --ff-only`. This is the commit to tag. Worktree cleanup happens in step 11.
+7. **Sync.** In the main checkout: `git switch <default>` and `git pull --ff-only`. This is the commit to tag. Cleanup happens in step 11.
 
 ## 8. GitHub release
 
@@ -165,7 +165,11 @@ The issues this release fixes are the ones the user named and the ones the commi
 - For each one still open (`gh issue view <n> --json state`): `gh issue close <n> --comment "Fixed in <tag>: <release URL>"`.
 - Leave open an issue the release only partly fixes, or whose change is on the "Not verified" list and cannot be checked without the user. Name it in the report.
 
-## 11. Clean up worktrees
+## 11. Clean up
+
+Do this last, once the release is public and verified and no checker, build or app you started is still running.
+
+### Worktrees
 
 Delete every worktree you created in this session: those missing from the list saved in step 2, and any you made or entered earlier in the conversation. Leave the user's worktrees alone.
 
@@ -177,9 +181,22 @@ Run `git worktree list` from the main checkout. For each of yours:
 
 Finish with `git worktree prune` and run `git worktree list` again; only the user's worktrees should remain.
 
+### Temp files and caches
+
+Delete what you, your subagents and the live check created in this session and nothing needs any more:
+
+- Temp files, in the repo or the system temp folder: release notes and PR body files, `npm pack` tarballs, logs, one-off scripts, `agy` settings files, live-check screenshots and recordings.
+- Caches and build output made only for this release: a separate build or target directory, a temporary package cache, an unpacked copy of the package, a throwaway clone.
+
+Run `git status --porcelain --ignored` in the main checkout and compare it with the list saved in step 2 to find leftovers in the repo. A new entry is only a candidate: delete it if you know this session made it.
+
+- Delete by exact path. Never `git clean`: it also takes ignored files such as `.env`.
+- Keep the project's normal dependencies and build cache (`node_modules`, `target`), shared caches (`~/.cargo`, the npm cache), and anything that was there before you started.
+- If you are not sure you made a file, leave it and list it in the report.
+
 ## 12. Report
 
-Give the version, the tag, the release URL, the npm URL, the issues closed, the worktrees removed, the "Verified live" and "Not verified (why)" lists, and anything skipped or failed.
+Give the version, the tag, the release URL, the npm URL, the issues closed, the worktrees, temp files and caches removed, the "Verified live" and "Not verified (why)" lists, and anything skipped or failed.
 
 ## When something goes wrong
 
