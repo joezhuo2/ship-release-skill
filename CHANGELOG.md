@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.6] - 2026-12-21
+
+### Added
+
+- The final cleanup step now also deletes the temp files and release-only caches the agent created: notes files, `npm pack` tarballs, logs, live-check recordings, separate build directories, throwaway clones. `node_modules`, `target`, shared caches and files it is not sure it made are kept, and it never runs `git clean`.
+
+### Changed
+
+- The skill is done only once its leftover files and worktrees are removed, and the report lists what it removed.
+
 ## [0.1.5] - 2026-12-08
 
 ### Changed
